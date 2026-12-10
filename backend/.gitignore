@@ -1,0 +1,8 @@
+node_modules/
+.env
+uploads/*
+!uploads/.gitkeep
+# MySQL migration artefacts (contain customer data / full backups - never commit)
+migration-backup/
+migration-reports/
+sql-dump/

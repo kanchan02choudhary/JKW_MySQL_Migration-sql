@@ -1,0 +1,53 @@
+# JKW Textiles backend - environment variables (copy to .env, or set them in your hosting control panel).
+# NEVER commit the real .env file and never put real values in this example file.
+
+# ---- Server ---------------------------------------------------------------------------------------------
+PORT=5000
+NODE_ENV=production
+
+# ---- MySQL (GoDaddy cPanel database) ------------------------------------------------------------------
+# DB_HOST has NO default on purpose. It is NOT "localhost" unless the backend runs on the same server as MySQL.
+# Use the host name shown in cPanel > Remote MySQL / your hosting's database page.
+DB_HOST=
+DB_PORT=3306
+DB_NAME=jkwdatabase
+DB_USER=jkwdatabase
+DB_PASSWORD=
+# Strongly recommended whenever the database is reached over the internet. REQUIRED on MySQL 8 servers that use the
+# default caching_sha2_password login. Set DB_SSL_REJECT_UNAUTHORIZED=false only if the host uses a self-signed certificate.
+DB_SSL=false
+DB_SSL_REJECT_UNAUTHORIZED=true
+# DB_SSL_CA=            (optional: CA certificate text, use \n for line breaks)
+# DB_POOL_SIZE=5        (keep small on shared hosting: GoDaddy limits simultaneous connections per database user)
+# DB_CONNECT_TIMEOUT=15000
+
+# ---- Authentication ------------------------------------------------------------------------------------
+# Use the SAME value as today to keep admins/customers logged in; use a NEW value to log everybody out
+# (recommended: the current one was shared inside the project ZIP - see docs/SECURITY_ROTATE_CREDENTIALS.md).
+# Generate: node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+JWT_SECRET=
+JWT_EXPIRES_IN=7d
+
+# ---- CORS ----------------------------------------------------------------------------------------------
+# jkwtextiles.com / .in (+www) and localhost are always allowed. Add extra frontend origins here, comma separated
+# (e.g. a temporary GoDaddy preview domain while testing).
+CLIENT_URL=
+
+# ---- Email (Resend, called over HTTPS - works from any host) --------------------------------------------
+RESEND_API_KEY=
+RESEND_FROM_EMAIL=
+CONTACT_EMAIL=
+SEND_CUSTOMER_CONFIRMATION=true
+
+# ---- Optional first-install helpers -------------------------------------------------------------------
+# AUTO_SEED=true imports the demo catalogue/menu images into an EMPTY database. Leave it unset after a migration.
+# AUTO_SEED=false
+# Only used by `npm run seed:admin` (not needed after migrating the existing admins):
+# ADMIN_SEED_NAME=
+# ADMIN_SEED_EMAIL=
+# ADMIN_SEED_PASSWORD=
+
+# ---- Migration tooling ONLY (run on your own computer; NOT needed on the server) -----------------------
+# Atlas connection string. Use a READ-ONLY Atlas database user for the migration.
+# MONGODB_URI=
+# MONGODB_DB=test

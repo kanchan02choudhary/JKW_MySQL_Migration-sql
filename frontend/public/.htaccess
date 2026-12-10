@@ -1,0 +1,13 @@
+# JKW Textiles - single-page-app routing for Apache (GoDaddy cPanel hosting).
+# Equivalent of vercel.json's  { "source": "/(.*)", "destination": "/index.html" }:
+# real files and folders (assets, images, the pre-rendered /about, /contact ... pages) are served as they are;
+# every other URL (e.g. /fabrics/<product-slug>, /admin/login) is handed to the React app.
+DirectoryIndex index.html
+Options -MultiViews
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^ /index.html [L]
+</IfModule>
