@@ -1,5 +1,6 @@
 const slugify = require('slugify');
 const { getPool, toSqlDate, fromSqlDate, parseJson, toJson, legacyFields } = require('../config/db');
+const { DESIGN_ORDER, NEWEST_FIRST } = require('../utils/designOrder');
 const { newId, assertObjectId, isObjectId } = require('../utils/ids');
 const { ValidationError } = require('../utils/errors');
 const { PRODUCT_CATEGORIES, getProductCategoryFilter } = require('../constants/productCategories');
@@ -124,15 +125,17 @@ function adminWhere({ category, status, search }) {
   return { where, params };
 }
 
-async function page({ where, params }, pageNum, limitNum) {
+async function page({ where, params }, pageNum, limitNum, orderBy = DESIGN_ORDER) {
   const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const [rows] = await exec().execute(
-    `SELECT * FROM products ${clause} ORDER BY created_at DESC, id DESC LIMIT ${limitNum} OFFSET ${(pageNum - 1) * limitNum}`, params);
+    `SELECT * FROM products ${clause} ORDER BY ${orderBy} LIMIT ${limitNum} OFFSET ${(pageNum - 1) * limitNum}`, params);
   const [[{ total }]] = await exec().execute(`SELECT COUNT(*) AS total FROM products ${clause}`, params);
   return { products: rows.map(hydrate), total: Number(total) };
 }
 
-const findPublic = (query, pageNum, limitNum) => page(publicWhere(query), pageNum, limitNum);
+// The homepage "featured" strip keeps its previous newest-first order.
+const findPublic = (query, pageNum, limitNum) => page(publicWhere(query), pageNum, limitNum,
+  query.featured === 'true' ? NEWEST_FIRST : DESIGN_ORDER);
 const findAdmin = (query, pageNum, limitNum) => page(adminWhere(query), pageNum, limitNum);
 
 async function findById(id, conn) {

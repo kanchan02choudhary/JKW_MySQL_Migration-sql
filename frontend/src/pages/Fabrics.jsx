@@ -58,11 +58,11 @@ export default function Fabrics() {
     setProducts([])
 
     api
-      .get('/products', { params: { category: active, subcategory: subTerm || undefined, search: searchTerm || undefined, page: 1, limit: subTerm ? 200 : PAGE_SIZE } })
+      .get('/products', { params: { category: active, subcategory: subTerm || undefined, search: searchTerm || undefined, page: 1, limit: PAGE_SIZE } })
       .then(({ data }) => {
         if (!cancelled && version === queryVersion.current) {
           setProducts(filterBySub(data.products || [], subTerm))
-          const moreAvailable = !subTerm && (data.pagination?.pages || 1) > 1
+          const moreAvailable = (data.pagination?.pages || 1) > 1
           hasMoreRef.current = moreAvailable
           setHasMore(moreAvailable)
         }
@@ -88,10 +88,10 @@ export default function Fabrics() {
 
     try {
       const { data } = await api.get('/products', {
-        params: { category: active, search: searchTerm || undefined, page, limit: PAGE_SIZE },
+        params: { category: active, subcategory: subTerm || undefined, search: searchTerm || undefined, page, limit: PAGE_SIZE },
       })
       if (version !== queryVersion.current) return
-      setProducts((current) => [...current, ...(data.products || [])])
+      setProducts((current) => [...current, ...filterBySub(data.products || [], subTerm)])
       nextPage.current = page + 1
       const moreAvailable = page < (data.pagination?.pages || page)
       hasMoreRef.current = moreAvailable
@@ -104,7 +104,7 @@ export default function Fabrics() {
         setLoadingMore(false)
       }
     }
-  }, [active, loadMoreError, searchTerm])
+  }, [active, loadMoreError, searchTerm, subTerm])
 
   useEffect(() => {
     if (loading || !hasMore || !sentinelRef.current) return undefined
