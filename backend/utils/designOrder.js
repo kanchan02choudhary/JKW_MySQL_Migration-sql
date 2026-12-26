@@ -1,42 +1,75 @@
-// Design display order for product listings (from JKW_Textiles_Design_Order.xlsx).
-// Computed by the database at query time, BEFORE LIMIT/OFFSET: new and edited products are classified
-// automatically, and no column, migration or backfill is needed.
-// Fabric type is checked first: many Dobby names also contain the word "Stripe".
+/**
+ * JKW Textiles: product design order.
+ *
+ * Uses the product NAME only, so it keeps working when subcategories are
+ * merged into "Checks" / "Stripes".
+ *
+ * HOW IT IS USED
+ * The rules below are turned into SQL and evaluated by the database BEFORE
+ * LIMIT/OFFSET. New and renamed products are classified automatically, with no
+ * extra columns and no backfill. Edit the rules here only.
+ */
 
-const YARN = "(category = 'Yarn Dyed' OR (category = 'Dyed' AND REPLACE(subcategory, ' ', '') = 'yarndyed'))";
-const DOBBY_GROUP = "category IN ('Dobby / Schiffli/Jacquard', 'Dobby / Schiffli')";
-const SUB = 'TRIM(subcategory)';
-
-// 1-10 as in the "Design Order" sheet. 11 = matches no rule (shown at the end, never hidden).
-const DESIGN_RANK = `CASE
-  WHEN ${YARN} THEN CASE
-    WHEN subcategory LIKE '%stripe%' THEN 1
-    WHEN ${SUB} IN ('Gingham Check', 'Buffalo Plaid') OR name LIKE '%Tom Tom%' THEN 2
-    WHEN ${SUB} = 'Micro Check' OR name LIKE '%Mini Checks%' THEN 3
-    WHEN ${SUB} IN ('Windowpane Check', 'Micro Windowpane Check') THEN 4
-    WHEN name LIKE '%Madras%' THEN 5
-    WHEN ${SUB} IN ('Plaid Check', 'Micro Plaid') THEN 6
-    ELSE 11 END
-  WHEN ${DOBBY_GROUP} THEN CASE ${SUB}
-    WHEN 'Dobby' THEN 7
-    WHEN 'Jacquard' THEN 8
-    WHEN 'Schiffli' THEN 9
-    ELSE 11 END
-  WHEN category = 'Dyed' THEN 10
-  ELSE 11 END`;
-
-// "Stripe Order" sheet. A new stripe type that is not listed goes after the listed ones.
-const STRIPE_TYPES = [
-  'Vertical Stripe', 'Vertical Broad Stripe', 'Fine Vertical Stripe', 'Vertical Multi-Stripe',
-  'Fine Vertical Multi-Stripe', 'Horizontal Stripe', 'Horizontal Broad Stripe', 'Fine Horizontal Stripe',
-  'Micro Horizontal Stripe', 'Subtle Horizontal Stripe', 'Horizontal Pinstripe', 'Horizontal Multi-Stripe',
-  'Fine Horizontal Multi-Stripe', 'Fine Multi-Stripe', 'Fine Wavy Stripe', 'Stripes',
+// First match wins, so keep this order. Fabric type is checked before pattern
+// words because many Dobby names also contain "Stripe" or "Check".
+const DESIGN_RULES = [
+  [7, /^Dobby\b/i],
+  [8, /^Jacquard\b/i],
+  [9, /^Schiffli\b/i],
+  [10, /^(Dyed|Plain|Cotton Flex Dyed)\b/i],
+  [1, /stripe/i],                                // Stripes, including pinstripe
+  [2, /tom tom|gingham check|buffalo plaid/i],   // Tom Tom checks
+  [5, /madras/i],                                // Madras checks
+  [3, /mini checks?|micro check/i],              // Mini checks
+  [4, /window ?pane/i],                          // Window pane checks
+  [6, /plaid/i],                                 // Other plaids
 ];
-const STRIPE_RANK = `CASE WHEN ${YARN} AND subcategory LIKE '%stripe%'
-  THEN COALESCE(NULLIF(FIELD(${SUB}, ${STRIPE_TYPES.map((s) => `'${s}'`).join(', ')}), 0), ${STRIPE_TYPES.length + 1})
-  ELSE 0 END`;
+
+// Longer names first, so "Fine Vertical Multi-Stripe" is not read as "Multi-Stripe".
+const STRIPE_RULES = [
+  [5, /fine vertical multi-stripe/i],
+  [13, /fine horizontal multi-stripe/i],
+  [4, /vertical multi-stripe/i],
+  [12, /horizontal multi-stripe/i],
+  [14, /fine multi-stripe/i],
+  [15, /fine wavy stripe/i],
+  [3, /fine vertical stripe/i],
+  [8, /fine horizontal stripe/i],
+  [9, /micro horizontal stripe/i],
+  [10, /subtle horizontal stripe/i],
+  [11, /horizontal pinstripe/i],
+  [2, /vertical broad stripe/i],
+  [7, /horizontal broad stripe/i],
+  [1, /vertical stripe/i],
+  [6, /horizontal stripe/i],
+  [16, /multi colou?r stripes/i],
+];
+
+const LAST = 99; // anything that matches no rule goes to the end
+
+function firstMatch(rules, name) {
+  const rule = rules.find(([, pattern]) => pattern.test(name));
+  return rule ? rule[0] : LAST;
+}
+
+function getDesignOrder(productName) {
+  const name = String(productName || "").trim();
+  const designOrder = firstMatch(DESIGN_RULES, name);
+  const stripeOrder = designOrder === 1 ? firstMatch(STRIPE_RULES, name) : 0;
+  return { designOrder, stripeOrder };
+}
+
+// The same rules as SQL. \b is rewritten so that older MySQL versions accept it too.
+const sqlPattern = (pattern) => `'${pattern.source.replace(/\\b/g, '([^[:alnum:]_]|$)')}'`;
+
+const sqlFirstMatch = (rules) => `CASE ${rules
+  .map(([rank, pattern]) => `WHEN TRIM(name) REGEXP ${sqlPattern(pattern)} THEN ${rank}`)
+  .join(' ')} ELSE ${LAST} END`;
+
+const DESIGN_RANK = sqlFirstMatch(DESIGN_RULES);
+const STRIPE_RANK = `CASE WHEN (${DESIGN_RANK}) = 1 THEN ${sqlFirstMatch(STRIPE_RULES)} ELSE 0 END`;
 
 const NEWEST_FIRST = 'created_at DESC, id DESC';
 const DESIGN_ORDER = `${DESIGN_RANK}, ${STRIPE_RANK}, ${NEWEST_FIRST}`;
 
-module.exports = { DESIGN_ORDER, NEWEST_FIRST };
+module.exports = { getDesignOrder, DESIGN_ORDER, NEWEST_FIRST };
