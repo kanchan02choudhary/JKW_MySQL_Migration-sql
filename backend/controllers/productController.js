@@ -3,6 +3,8 @@ const path = require('path');
 const sharp = require('sharp');
 const Product = require('../models/Product');
 const ProductImage = require('../models/ProductImage');
+const Pricing = require('../models/Pricing');
+const { parsePricing } = require('../services/pricing');
 const { withTransaction } = require('../config/db');
 const { isObjectId } = require('../utils/ids');
 
@@ -101,7 +103,7 @@ async function getProducts(req, res, next) {
     const pageNum = Math.max(parseInt(page, 10) || 1, 1);
     const limitNum = Math.min(Math.max(parseInt(limit, 10) || 12, 1), 100);
     const { products, total } = await Product.findPublic({ category, subcategory, search, featured }, pageNum, limitNum);
-    res.json({ success: true, products, pagination: { total, page: pageNum, pages: Math.ceil(total / limitNum) || 1 } });
+    res.json({ success: true, products: await Pricing.attach(products), pagination: { total, page: pageNum, pages: Math.ceil(total / limitNum) || 1 } });
   } catch (err) { next(err); }
 }
 
@@ -109,7 +111,7 @@ async function getProductById(req, res, next) {
   try {
     const product = await Product.findByIdOrSlug(req.params.id);
     if (!product) return res.status(404).json({ success: false, message: 'Product not found' });
-    res.json({ success: true, product });
+    res.json({ success: true, product: (await Pricing.attach([product]))[0] });
   } catch (err) { next(err); }
 }
 
@@ -119,7 +121,7 @@ async function getAdminProducts(req, res, next) {
     const pageNum = Math.max(parseInt(page, 10) || 1, 1);
     const limitNum = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 100);
     const { products, total } = await Product.findAdmin({ category, status, search }, pageNum, limitNum);
-    res.json({ success: true, products, pagination: { total, page: pageNum, pages: Math.ceil(total / limitNum) || 1 } });
+    res.json({ success: true, products: await Pricing.attach(products), pagination: { total, page: pageNum, pages: Math.ceil(total / limitNum) || 1 } });
   } catch (err) { next(err); }
 }
 
@@ -134,7 +136,7 @@ async function createProduct(req, res, next) {
       const images = await saveUploadedImages(mainPrepared, conn);
       const colorUrls = await saveUploadedImages(colorPrepared, conn);
       const colors = buildColors(parseJson(req.body.colors, []), colorUrls);
-      return Product.create({
+      const created = await Product.create({
         name: req.body.name,
         description: req.body.description || '',
         category: req.body.category || 'Other',
@@ -148,6 +150,8 @@ async function createProduct(req, res, next) {
         images,
         colors,
       }, conn);
+      if (req.body.price !== undefined) await Pricing.save(created._id, parsePricing(req.body), conn);
+      return created;
     });
     res.status(201).json({ success: true, message: 'Product added successfully', product });
   } catch (err) { next(err); }
@@ -161,6 +165,8 @@ async function updateProduct(req, res, next) {
 
     // One transaction: old images are only deleted if the whole update succeeds.
     const result = await withTransaction(async (conn) => {
+      // Lock the row so a payment cannot change stock while this edit is being saved.
+      if (isObjectId(req.params.id)) await conn.execute('SELECT id FROM products WHERE id = ? FOR UPDATE', [req.params.id]);
       const product = await Product.findById(req.params.id, conn);
       if (!product) return null;
 
@@ -185,7 +191,7 @@ async function updateProduct(req, res, next) {
         category: req.body.category || product.category,
         subcategory: req.body.subcategory || '',
         spec: req.body.spec || '',
-        stock: Number(req.body.stock) || 0,
+        stock: req.body.stock === undefined ? product.stock : Number(req.body.stock) || 0,
         sku: req.body.sku || undefined,
         featured: req.body.featured === 'true' || req.body.featured === true,
         status: req.body.status || 'active',
@@ -195,6 +201,7 @@ async function updateProduct(req, res, next) {
         price: product.price,
         salePrice: product.salePrice,
       }, conn);
+      if (req.body.price !== undefined) await Pricing.save(product._id, parsePricing(req.body), conn);
       await deleteStoredImages([...removedMain, ...removedColorImages], conn);
       return updated;
     });

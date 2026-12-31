@@ -5,6 +5,7 @@ import { motion } from 'framer-motion'
 import api, { API_BASE_URL } from '../config/api'
 import { imageVariantUrl } from '../utils/imageUrl'
 import Seo from '../components/Seo'
+import BuyBox from '../shop/BuyBox'
 
 const FILE_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '')
 const toUrl = (path) => (path?.startsWith('http') ? path : `${FILE_ORIGIN}${path || ''}`)
@@ -82,6 +83,8 @@ export default function FabricDetail() {
                 {selected && <p className="text-xs text-ink-soft/55 mt-3">Showing {selected.name} — {selected.images?.length || 0} photo(s).</p>}
               </div>
             )}
+
+            <BuyBox key={product._id} product={product} colour={selected?.name || ''} />
 
             <div className="flex flex-col gap-3 pt-3">
               <div className="flex items-center gap-2 text-sm text-ink-soft/70"><CheckCircle2 size={16} className="text-gold" /> Portfolio / sourcing catalogue</div>

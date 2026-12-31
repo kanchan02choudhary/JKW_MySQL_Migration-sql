@@ -3,7 +3,7 @@ const https = require('https');
 const RESEND_API_HOST = 'api.resend.com';
 const DEFAULT_FROM = 'onboarding@resend.dev';
 
-function postToResend(payload, apiKey) {
+function postToResend(payload, apiKey, idempotencyKey) {
   return new Promise((resolve, reject) => {
     const body = JSON.stringify(payload);
 
@@ -16,6 +16,7 @@ function postToResend(payload, apiKey) {
           Authorization: `Bearer ${apiKey}`,
           'Content-Type': 'application/json',
           'Content-Length': Buffer.byteLength(body),
+          ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
         },
       },
       (res) => {
@@ -36,6 +37,7 @@ function postToResend(payload, apiKey) {
       }
     );
 
+    req.setTimeout(15000, () => req.destroy(new Error('Resend request timed out')));
     req.on('error', reject);
     req.write(body);
     req.end();
@@ -133,4 +135,4 @@ async function sendLeadEmails({ name, email, phone = '', company = '', message, 
   }
 }
 
-module.exports = { sendLeadEmails };
+module.exports = { sendLeadEmails, postToResend, escapeHtml, DEFAULT_FROM };

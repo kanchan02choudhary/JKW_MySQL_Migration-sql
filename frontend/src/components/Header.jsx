@@ -148,6 +148,8 @@ export default function Header() {
             })}
           </nav>
 
+          <Link to="/orders" className="hidden lg:inline-block text-sm font-medium text-ink link-underline whitespace-nowrap">My Orders</Link>
+
           <Link to="/contact" className="hidden lg:inline-flex pill-btn !py-1.5">
             Contact
             <span className="pill-icon"><Phone size={14} strokeWidth={1.75} /></span>
@@ -235,7 +237,7 @@ export default function Header() {
                 </nav>
 
                 <div className="flex flex-wrap gap-x-6 gap-y-2 text-[15px] text-ink/70">
-                  {[{ label: 'Home', to: '/' }, { label: 'About', to: '/about' }, { label: 'Services', to: '/services' }, { label: 'Resources', to: '/resources' }].map((l) => (
+                  {[{ label: 'Home', to: '/' }, { label: 'About', to: '/about' }, { label: 'Services', to: '/services' }, { label: 'Resources', to: '/resources' }, { label: 'My Orders', to: '/orders' }].map((l) => (
                     <Link key={l.to} to={l.to} onClick={() => setOpen(false)} className="hover:text-ink">{l.label}</Link>
                   ))}
                 </div>
