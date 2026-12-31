@@ -20,6 +20,14 @@ import ProtectedRoute from './admin/components/ProtectedRoute'
 import Settings from './admin/pages/Settings'
 import MediaLibrary from './admin/pages/MediaLibrary'
 import CatalogGallery from './admin/pages/CatalogGallery'
+import AdminOrders from './admin/pages/Orders'
+import AdminOrderDetail from './admin/pages/OrderDetail'
+import AdminPricing from './admin/pages/Pricing'
+import Account from './shop/Account'
+import Checkout from './shop/Checkout'
+import MyOrders from './shop/MyOrders'
+import OrderDetail from './shop/OrderDetail'
+import { RequireCustomer } from './shop/components'
 
 export default function App() {
   return (
@@ -29,6 +37,10 @@ export default function App() {
         <Route path="/about" element={<About />} />
         <Route path="/fabrics" element={<Fabrics />} />
         <Route path="/fabrics/:slug" element={<FabricDetail />} />
+        <Route path="/account" element={<Account />} />
+        <Route path="/checkout/:slug" element={<RequireCustomer><Checkout /></RequireCustomer>} />
+        <Route path="/orders" element={<RequireCustomer><MyOrders /></RequireCustomer>} />
+        <Route path="/orders/:id" element={<RequireCustomer><OrderDetail /></RequireCustomer>} />
         <Route path="/services" element={<Services />} />
         <Route path="/contact" element={<Contact />} />
         <Route path="/resources" element={<Resources />} />
@@ -43,6 +55,9 @@ export default function App() {
       <Route path="/admin/products" element={<ProtectedRoute><AdminProducts /></ProtectedRoute>} />
       <Route path="/admin/products/add" element={<ProtectedRoute><AdminProductForm /></ProtectedRoute>} />
       <Route path="/admin/products/edit/:id" element={<ProtectedRoute><AdminProductForm /></ProtectedRoute>} />
+      <Route path="/admin/orders" element={<ProtectedRoute><AdminOrders /></ProtectedRoute>} />
+      <Route path="/admin/orders/:id" element={<ProtectedRoute><AdminOrderDetail /></ProtectedRoute>} />
+      <Route path="/admin/pricing" element={<ProtectedRoute><AdminPricing /></ProtectedRoute>} />
       <Route path="/admin/leads" element={<ProtectedRoute><AdminLeads /></ProtectedRoute>} />
       <Route path="/admin/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
       <Route path="/admin/media" element={<ProtectedRoute><MediaLibrary /></ProtectedRoute>} />

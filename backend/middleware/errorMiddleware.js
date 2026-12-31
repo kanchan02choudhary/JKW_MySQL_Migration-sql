@@ -19,6 +19,7 @@ function duplicateField(err) {
 function errorHandler(err, req, res, next) { // eslint-disable-line no-unused-vars
   let statusCode = res.statusCode && res.statusCode !== 200 ? res.statusCode : 500;
   let message = err.message || 'Something went wrong. Please try again.';
+  if (err.status) statusCode = err.status;
 
   if (err.code === 'LIMIT_FILE_SIZE') { statusCode = 400; message = 'Image is too large. Maximum size is 5MB per image.'; }
   if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') { statusCode = 400; message = 'Too many images uploaded. Use up to 6 main photos and 24 colour photos.'; }

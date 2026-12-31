@@ -15,6 +15,7 @@
     "seed:admin": "node scripts/seedAdmin.js",
     "seed:catalog": "node scripts/seedCatalog.js",
     "db:check": "node scripts/dbCheck.js",
+    "db:migrate": "node scripts/migrate.js",
     "migrate:mongo-to-mysql": "node migration/migrate-mongodb-to-mysql.js",
     "migrate:verify": "node migration/verify-migration.js",
     "migrate:backup-only": "node migration/backup-mongodb.js"
@@ -29,6 +30,8 @@
     "morgan": "^1.10.0",
     "multer": "^2.0.0",
     "mysql2": "^3.11.0",
+    "pdfkit": "^0.21.0",
+    "razorpay": "^2.9.9",
     "sharp": "^0.35.5",
     "slugify": "^1.6.6"
   },

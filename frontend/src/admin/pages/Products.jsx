@@ -6,6 +6,7 @@ import { imageVariantUrl } from '../../utils/imageUrl'
 import AdminLayout from '../components/AdminLayout'
 import ConfirmModal from '../components/ConfirmModal'
 import Toast from '../components/Toast'
+import BuySwitch from '../components/BuySwitch'
 
 const CATEGORIES = ['All', 'Cotton', 'Linen', 'Rayon', 'Blended', 'Printed', 'Dyed', 'Yarn Dyed', 'Other']
 const STATUSES = ['All', 'active', 'inactive']
@@ -20,6 +21,23 @@ export default function Products() {
   const [loading, setLoading] = useState(true)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [toast, setToast] = useState(null)
+  const [savingId, setSavingId] = useState('')
+
+  // Changes only the switch: the stored price, unit and minimum order are sent back unchanged.
+  async function toggleBuy(product, buyEnabled) {
+    const p = product.pricing
+    setSavingId(product._id)
+    try {
+      await api.patch('/admin/pricing/bulk', { items: [{ productId: product._id, price: p?.price ?? '', salePrice: p?.salePrice ?? '', priceUnit: p?.unit || 'meter', moq: p?.moq ?? 1, buyEnabled }] })
+      const { data } = await api.get(`/products/${product._id}`)
+      setProducts((list) => list.map((x) => (x._id === product._id ? data.product : x)))
+      setToast({ type: 'success', message: `Buy Now turned ${buyEnabled ? 'ON' : 'OFF'} for ${product.name}` })
+    } catch (err) {
+      setToast({ type: 'error', message: err.response?.data?.message || 'Failed to update Buy Now' })
+    } finally {
+      setSavingId('')
+    }
+  }
 
   async function load(page = 1) {
     setLoading(true)
@@ -96,7 +114,7 @@ export default function Products() {
         </select>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-slate-500 text-xs uppercase">
             <tr>
@@ -105,6 +123,8 @@ export default function Products() {
               <th className="text-left px-4 py-3">Category</th>
               <th className="text-left px-4 py-3">Colours</th>
               <th className="text-left px-4 py-3">Photos</th>
+              <th className="text-left px-4 py-3">Price</th>
+              <th className="text-left px-4 py-3">Buy Now</th>
               <th className="text-left px-4 py-3">Status</th>
               <th className="text-left px-4 py-3">Featured</th>
               <th className="text-right px-4 py-3">Actions</th>
@@ -112,10 +132,10 @@ export default function Products() {
           </thead>
           <tbody>
             {loading && (
-              <tr><td colSpan={8} className="text-center py-8 text-slate-400">Loading...</td></tr>
+              <tr><td colSpan={10} className="text-center py-8 text-slate-400">Loading...</td></tr>
             )}
             {!loading && products.length === 0 && (
-              <tr><td colSpan={8} className="text-center py-8 text-slate-400">No products found.</td></tr>
+              <tr><td colSpan={10} className="text-center py-8 text-slate-400">No products found.</td></tr>
             )}
             {products.map((p) => (
               <tr key={p._id} className="border-t border-slate-100">
@@ -130,6 +150,14 @@ export default function Products() {
                 <td className="px-4 py-3 text-slate-500">{p.category}{p.subcategory ? ` / ${p.subcategory}` : ''}</td>
                 <td className="px-4 py-3 text-slate-600">{p.colors?.length || 0}</td>
                 <td className="px-4 py-3 text-slate-600">{new Set([...(p.images || []), ...(p.colors || []).flatMap((c) => c.images || [])]).size}</td>
+                <td className="px-4 py-3 whitespace-nowrap">
+                  {p.pricing?.price != null
+                    ? <span className="text-slate-700">₹{p.pricing.salePrice ?? p.pricing.price} / {p.pricing.unit}</span>
+                    : <span className="px-2 py-0.5 rounded-full text-xs bg-amber-50 text-amber-700">Price not added</span>}
+                </td>
+                <td className="px-4 py-3">
+                  <BuySwitch checked={!!p.pricing?.buyEnabled} disabled={savingId === p._id} label={`Buy Now for ${p.name}`} onChange={(value) => toggleBuy(p, value)} />
+                </td>
                 <td className="px-4 py-3">
                   <span className={`px-2 py-0.5 rounded-full text-xs ${p.status === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'}`}>
                     {p.status}

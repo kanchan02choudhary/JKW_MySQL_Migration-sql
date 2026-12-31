@@ -26,6 +26,11 @@ const leadRoutes = require('./routes/leadRoutes');
 const dashboardRoutes = require('./routes/dashboardRoutes');
 const settingsRoutes = require('./routes/settingsRoutes');
 const mediaRoutes = require('./routes/mediaRoutes');
+const orderRoutes = require('./routes/orderRoutes');
+const paymentRoutes = require('./routes/paymentRoutes');
+const adminOrderRoutes = require('./routes/adminOrderRoutes');
+const { webhook: razorpayWebhook } = require('./controllers/orderController');
+const orderEmails = require('./services/orderEmails');
 
 /* =========================================================
    OPTIONAL FIRST-INSTALL SEEDING  (AUTO_SEED=true)
@@ -321,6 +326,9 @@ app.options('*', cors(corsOptions));
    BASIC MIDDLEWARE
    ========================================================= */
 
+// Razorpay signs the raw body, so this must come before the JSON parser.
+app.post('/api/payments/webhook', express.raw({ type: '*/*', limit: '1mb' }), razorpayWebhook);
+
 app.use(
   express.json({
     limit: '2mb',
@@ -458,6 +466,11 @@ app.use(
 );
 
 
+app.use('/api/orders', orderRoutes);
+app.use('/api/payments', paymentRoutes);
+app.use('/api/admin', adminOrderRoutes);
+
+
 /* =========================================================
    ERROR HANDLING
    ========================================================= */
@@ -497,6 +510,8 @@ async function start() {
   }
 
   app.listen(PORT, '0.0.0.0', () => console.log(`Server running on port ${PORT}`));
+  try { await require('./config/db').getPool().query('SELECT 1 FROM orders, product_pricing, email_outbox, refunds LIMIT 1'); orderEmails.startWorker(); }
+  catch (err) { console.error('Online ordering is not ready. Run: npm run db:migrate -', err.message); }
 
   // Background tasks (never block startup).
   const run = async (label, fn) => { try { await fn(); } catch (err) { console.error(`${label} skipped:`, err.message); } };

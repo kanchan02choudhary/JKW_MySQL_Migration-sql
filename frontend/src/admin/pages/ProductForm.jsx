@@ -5,11 +5,12 @@ import api, { API_BASE_URL } from '../../config/api'
 import { imageVariantUrl } from '../../utils/imageUrl'
 import AdminLayout from '../components/AdminLayout'
 import Toast from '../components/Toast'
+import BuySwitch from '../components/BuySwitch'
 import { FABRIC_SUBCATEGORIES } from '../../data/fabrics'
 
 const CATEGORIES = ['Greige', 'Yarn Dyed', 'Dobby / Schiffli/Jacquard', 'Dyed', 'Printed', 'Cotton', 'Linen', 'Rayon', 'Blended', 'Other']
 const FILE_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '')
-const EMPTY = { name: '', description: '', category: 'Dyed', subcategory: '', spec: '', sku: '', featured: false, status: 'active', tags: '' }
+const EMPTY = { name: '', description: '', category: 'Dyed', subcategory: '', spec: '', sku: '', featured: false, status: 'active', tags: '', price: '', salePrice: '', priceUnit: 'meter', moq: '1', stock: '0', buyEnabled: false }
 // Subcategory options for a Fabric Type. A saved value that isn't in the list (older free-text entries)
 // is kept as an extra option so editing a product never silently drops it.
 const subcategoryOptions = (category, current) => {
@@ -30,6 +31,7 @@ export default function ProductForm() {
   const [loading, setLoading] = useState(isEdit)
   const [saving, setSaving] = useState(false)
   const [toast, setToast] = useState(null)
+  const [savedStock, setSavedStock] = useState(null)
 
   useEffect(() => {
     if (!isEdit) return
@@ -37,7 +39,9 @@ export default function ProductForm() {
       const p = data.product
       setForm({
         name: p.name || '', description: p.description || '', category: p.category || 'Dyed', subcategory: p.subcategory || '', spec: p.spec || '', sku: p.sku || '', featured: !!p.featured, status: p.status || 'active', tags: (p.tags || []).join(', '),
+        price: p.pricing?.price ?? '', salePrice: p.pricing?.salePrice ?? '', priceUnit: p.pricing?.unit || 'meter', moq: p.pricing?.moq ?? '1', stock: p.stock ?? 0, buyEnabled: !!p.pricing?.buyEnabled,
       })
+      setSavedStock(String(p.stock ?? 0))
       setExistingMainImages(p.images || [])
       setColors((p.colors || []).map((c) => ({ id: c._id || newId(), name: c.name || '', hex: c.hex || '#1A1A70', existingImages: c.images || [], newFiles: [] })))
     }).catch(() => setToast({ type: 'error', message: 'Failed to load fabric' })).finally(() => setLoading(false))
@@ -101,6 +105,9 @@ export default function ProductForm() {
     fd.append('featured', form.featured)
     fd.append('status', form.status)
     fd.append('tags', JSON.stringify(form.tags.split(',').map((x) => x.trim()).filter(Boolean)))
+    ;['price', 'salePrice', 'priceUnit', 'moq', 'buyEnabled'].forEach((key) => fd.append(key, form[key]))
+    // Stock is only sent when changed, so saving an old form cannot undo sales made meanwhile.
+    if (String(form.stock) !== savedStock) fd.append('stock', form.stock)
     fd.append('keepImages', JSON.stringify(existingMainImages))
     newMainFiles.forEach((file) => fd.append('mainImages', file))
 
@@ -127,7 +134,7 @@ export default function ProductForm() {
 
   return (
     <AdminLayout>
-      <div className="flex items-center justify-between mb-6 gap-4"><div><h1 className="font-bold text-2xl text-ink">{isEdit ? 'Edit Fabric' : 'Add Fabric'}</h1><p className="text-sm text-slate-500 mt-1">Portfolio catalogue only — no pricing is required.</p></div></div>
+      <div className="flex items-center justify-between mb-6 gap-4"><div><h1 className="font-bold text-2xl text-ink">{isEdit ? 'Edit Fabric' : 'Add Fabric'}</h1><p className="text-sm text-slate-500 mt-1">The Buy Now switch controls the button on the website. Payment only opens when a price is set.</p></div></div>
       <form onSubmit={handleSubmit} className="space-y-5 max-w-5xl">
         <section className="bg-white border border-slate-200 rounded-xl p-6">
           <h2 className="font-semibold text-ink mb-5">Fabric Details</h2>
@@ -143,6 +150,27 @@ export default function ProductForm() {
           <div className="flex flex-wrap items-center gap-6 mt-5">
             <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="featured" checked={form.featured} onChange={handleChange} /> Show on homepage</label>
             <SelectField label="Status" name="status" value={form.status} onChange={handleChange} options={['active', 'inactive']} inline />
+          </div>
+        </section>
+
+        <section className="bg-white border border-slate-200 rounded-xl p-6">
+          <div className="flex items-center gap-3 mb-5"><h2 className="font-semibold text-ink">Pricing and Stock</h2>{form.price === '' && <span className="text-xs rounded-full bg-amber-50 text-amber-700 px-2 py-0.5">Price not added</span>}</div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <Field label="Product Price (₹)" name="price" type="number" value={form.price} onChange={handleChange} />
+            <Field label="Sale Price (₹, optional)" name="salePrice" type="number" value={form.salePrice} onChange={handleChange} />
+            <SelectField label="Price Unit" name="priceUnit" value={form.priceUnit} onChange={handleChange} options={['meter', 'piece']} />
+            <Field label="Minimum Order Quantity" name="moq" type="number" value={form.moq} onChange={handleChange} />
+            <Field label="Available Stock" name="stock" type="number" value={form.stock} onChange={handleChange} />
+          </div>
+          <div className={`mt-5 flex items-center justify-between gap-4 rounded-xl border p-4 ${form.buyEnabled ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200 bg-slate-50'}`}>
+            <div>
+              <p className="text-sm font-semibold text-ink">Enable Buy Now</p>
+              <p className="text-xs text-slate-600 mt-1">{!form.buyEnabled ? 'OFF: the Buy Now button is hidden. WhatsApp Enquiry stays available.'
+                : form.price === '' ? 'ON: the button is shown but payment is disabled with “Price not available yet” until you add a price.'
+                  : !(Number(form.stock) >= Number(form.moq || 1)) ? 'ON: the button is shown as out of stock until Available Stock covers the minimum order.'
+                    : 'ON: customers can buy this fabric online.'}</p>
+            </div>
+            <BuySwitch checked={form.buyEnabled} onChange={(value) => setForm((f) => ({ ...f, buyEnabled: value }))} />
           </div>
         </section>
 
@@ -189,5 +217,5 @@ function ColorEditor({ color, index, onUpdate, onRemove, onAddFiles, onRemoveExi
   </div>
 }
 
-function Field({ label, name, type = 'text', value = '', onChange, required }) { return <label className="flex flex-col gap-1.5"><span className="text-xs font-medium text-slate-500">{label}{required && <span className="text-red-500"> *</span>}</span><input type={type} name={name} value={value ?? ''} onChange={onChange} required={required} className="border border-slate-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-slate-400" /></label> }
+function Field({ label, name, type = 'text', value = '', onChange, required }) { return <label className="flex flex-col gap-1.5"><span className="text-xs font-medium text-slate-500">{label}{required && <span className="text-red-500"> *</span>}</span><input type={type} step={type === 'number' ? 'any' : undefined} min={type === 'number' ? 0 : undefined} name={name} value={value ?? ''} onChange={onChange} required={required} className="border border-slate-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-slate-400" /></label> }
 function SelectField({ label, name, value, onChange, options, inline = false, placeholder, disabled = false }) { return <label className={`flex ${inline ? 'items-center gap-2' : 'flex-col gap-1.5'}`}><span className="text-xs font-medium text-slate-500">{label}</span><select name={name} value={value} onChange={onChange} disabled={disabled} className="border border-slate-200 rounded-lg px-3 py-2.5 text-sm bg-white disabled:bg-slate-50 disabled:text-slate-400">{placeholder !== undefined && <option value="">{placeholder}</option>}{options.map((o) => <option key={o} value={o}>{o}</option>)}</select></label> }

@@ -31,4 +31,10 @@ async function protect(req, res, next) {
   });
 }
 
-module.exports = { protect, requireAuth };
+// Use after requireAuth on customer-only routes.
+function requireCustomer(req, res, next) {
+  if (req.authUser?.role !== 'user') return res.status(403).json({ success: false, message: 'Please sign in with a customer account to shop.' });
+  return next();
+}
+
+module.exports = { protect, requireAuth, requireCustomer };
